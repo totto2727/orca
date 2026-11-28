@@ -1,4 +1,4 @@
-import { splitBotsByOlderBuildSupport, type Bot } from '../../../../shared/bot-types'
+import { splitBotsForStorage, type Bot } from '../../../../shared/bot-types'
 import {
   isImmutableBotSnapshot,
   markImmutableBotSnapshot,
@@ -15,6 +15,7 @@ type BotRuntime = Pick<StoreRuntimeState, 'state'>
 const BOT_SAVE_DOMAINS = [
   'bots',
   'botsNewerAgents',
+  'botsJcode',
   'botOrder',
   'botsPermissionDefaultMigrated'
 ] as const
@@ -22,11 +23,13 @@ const BOT_SAVE_DOMAINS = [
 type CachedBots = {
   bots: readonly Bot[] | undefined
   botsNewerAgents: readonly Bot[] | undefined
+  botsJcode: readonly Bot[] | undefined
   botOrder: readonly string[] | undefined
   botsLength: number
   newerLength: number
   orderLength: number
   botsSnapshot: readonly Bot[]
+  jcodeSnapshot: readonly Bot[]
   newerSnapshot: readonly Bot[]
   orderSnapshot: readonly string[]
   ordered: Bot[]
@@ -73,15 +76,17 @@ export class BotPersistence {
   getBots(): Bot[] {
     const context = this[botPersistenceContext]
     const { state } = context.runtime
-    const { bots, botsNewerAgents, botOrder } = state
+    const { bots, botsNewerAgents, botsJcode, botOrder } = state
     const { cached } = context
     if (
       cached &&
       cached.bots === bots &&
       cached.botsNewerAgents === botsNewerAgents &&
+      cached.botsJcode === botsJcode &&
       cached.botOrder === botOrder &&
       sameSnapshot(bots, cached.botsSnapshot, cached.botsLength) &&
       sameSnapshot(botsNewerAgents, cached.newerSnapshot, cached.newerLength) &&
+      sameSnapshot(botsJcode, cached.jcodeSnapshot, cached.jcodeSnapshot.length) &&
       sameSnapshot(botOrder, cached.orderSnapshot, cached.orderLength)
     ) {
       return cached.ordered
@@ -90,22 +95,24 @@ export class BotPersistence {
     const newerLength = botsNewerAgents?.length ?? 0
     const orderLength = botOrder?.length ?? 0
     let ordered: Bot[]
-    if (newerLength === 0 && !botOrder) {
+    if (newerLength === 0 && !botsJcode?.length && !botOrder) {
       ordered = bots ? (isImmutableBotSnapshot(bots) ? bots : [...bots]) : []
     } else {
-      const all = [...(bots ?? []), ...(botsNewerAgents ?? [])]
+      const all = [...(bots ?? []), ...(botsNewerAgents ?? []), ...(botsJcode ?? [])]
       ordered = botOrder ? orderBotsBySavedOrder(all, botOrder) : all
     }
     markImmutableBotSnapshot(ordered)
     context.cached = {
       bots,
       botsNewerAgents,
+      botsJcode,
       botOrder,
       botsLength,
       newerLength,
       orderLength,
       botsSnapshot: snapshotOf(bots),
       newerSnapshot: snapshotOf(botsNewerAgents),
+      jcodeSnapshot: snapshotOf(botsJcode),
       orderSnapshot: snapshotOf(botOrder),
       ordered
     }
@@ -115,10 +122,15 @@ export class BotPersistence {
   private setBots(bots: Bot[]): void {
     const context = this[botPersistenceContext]
     const { state } = context.runtime
-    const { readable, newer } = splitBotsByOlderBuildSupport(bots)
+    const { readable, newer, jcode } = splitBotsForStorage(bots)
+    if (jcode.length) {
+      state.botsJcode = markImmutableBotSnapshot(jcode)
+    } else {
+      delete state.botsJcode
+    }
     markImmutableBotSnapshot(readable)
     state.bots = readable
-    if (newer.length > 0) {
+    if (newer.length > 0 || jcode.length > 0) {
       const botOrder = markImmutableBotSnapshot(bots.map((bot) => bot.id))
       const ordered = markImmutableBotSnapshot([...bots])
       markImmutableBotSnapshot(newer)
@@ -127,12 +139,14 @@ export class BotPersistence {
       context.cached = {
         bots: readable,
         botsNewerAgents: newer,
+        botsJcode: state.botsJcode,
         botOrder,
         botsLength: readable.length,
         newerLength: newer.length,
         orderLength: botOrder.length,
         botsSnapshot: readable,
         newerSnapshot: newer,
+        jcodeSnapshot: jcode,
         orderSnapshot: botOrder,
         ordered
       }
@@ -142,12 +156,14 @@ export class BotPersistence {
       context.cached = {
         bots: readable,
         botsNewerAgents: undefined,
+        botsJcode: undefined,
         botOrder: undefined,
         botsLength: readable.length,
         newerLength: 0,
         orderLength: 0,
         botsSnapshot: readable,
         newerSnapshot: [],
+        jcodeSnapshot: [],
         orderSnapshot: [],
         ordered: readable
       }

@@ -125,7 +125,9 @@ export type PersistedState = {
   bots?: Bot[]
   /** Bots on agents an older build cannot read, kept apart so a rollback's save leaves them be. */
   botsNewerAgents?: Bot[]
-  /** Ids of `bots` and `botsNewerAgents` in the order saved, which the two lists alone lose. */
+  /** The preceding build filters unknown agents out of both older bot lists. */
+  botsJcode?: Bot[]
+  /** Bot ids in display order across all stored lists. */
   botOrder?: string[]
   /** Legacy forced 'ask' defaults have been removed; preserve later explicit overrides. */
   botsPermissionDefaultMigrated?: true

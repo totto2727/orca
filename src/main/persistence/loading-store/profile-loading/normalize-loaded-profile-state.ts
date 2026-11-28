@@ -10,7 +10,7 @@ import { normalizeOrcadMigrationStagedCatalogs } from '../../../../shared/orcad-
 import { normalizeWorkspaceLineageByChildKey } from '../../applying-settings/ui-interaction-merge'
 import { dropInferredParentsOverFolderParents } from '../workspace-lineage/folder-parent-lineage-persistence'
 import { normalizeCrossStoreLineageByChildKey } from '../../../../shared/worktree/lineage/cross-store-lineage-records'
-import { normalizePersistedBots, splitBotsByOlderBuildSupport } from '../../../../shared/bot-types'
+import { normalizePersistedBots, splitBotsForStorage } from '../../../../shared/bot-types'
 import { migrateRetiredBotAgent } from '../../../../shared/bots/bot-retired-agents'
 import {
   markImmutableBotSnapshot,
@@ -57,10 +57,13 @@ export function normalizeLoadedProfileState(
     : undefined
   const savedBots = [
     ...(Array.isArray(parsed.bots) ? parsed.bots : []),
-    ...(Array.isArray(parsed.botsNewerAgents) ? parsed.botsNewerAgents : [])
+    ...(Array.isArray(parsed.botsNewerAgents) ? parsed.botsNewerAgents : []),
+    ...(Array.isArray(parsed.botsJcode) ? parsed.botsJcode : [])
   ]
   const normalizedBots =
-    parsed.bots === undefined && parsed.botsNewerAgents === undefined
+    parsed.bots === undefined &&
+    parsed.botsNewerAgents === undefined &&
+    parsed.botsJcode === undefined
       ? undefined
       : normalizePersistedBots(savedBots)
   // Saved Gemini CLI bots load as Antigravity bots; save once so the switch is on disk.
@@ -71,19 +74,21 @@ export function normalizeLoadedProfileState(
     normalizedBots && parsedBotOrder
       ? orderBotsBySavedOrder(normalizedBots, parsedBotOrder)
       : normalizedBots
-  const { readable: bots, newer: botsNewerAgents } = allBots
-    ? splitBotsByOlderBuildSupport(allBots)
-    : { readable: undefined, newer: [] }
+  const {
+    readable: bots,
+    newer: botsNewerAgents,
+    jcode: botsJcode
+  } = allBots ? splitBotsForStorage(allBots) : { readable: undefined, newer: [], jcode: [] }
   if (bots) {
     markImmutableBotSnapshot(bots)
   }
+  const hasNewerBots = botsNewerAgents.length > 0 || botsJcode.length > 0
   const hasStaleNewerBotState =
-    botsNewerAgents.length === 0 &&
-    (parsed.botsNewerAgents !== undefined || parsed.botOrder !== undefined)
-  if (
-    hasStaleNewerBotState ||
-    (botsNewerAgents.length > 0 && parsed.bots?.length !== bots?.length)
-  ) {
+    !hasNewerBots &&
+    (parsed.botsNewerAgents !== undefined ||
+      parsed.botOrder !== undefined ||
+      parsed.botsJcode !== undefined)
+  if (hasStaleNewerBotState || (hasNewerBots && parsed.bots?.length !== bots?.length)) {
     markNeedsSave()
   }
   if (allBots !== undefined && parsed.botsPermissionDefaultMigrated !== true) {
@@ -122,6 +127,7 @@ export function normalizeLoadedProfileState(
 
   const {
     botsNewerAgents: _parsedBotsNewerAgents,
+    botsJcode: _parsedBotsJcode,
     botOrder: _parsedBotOrder,
     ...restParsed
   } = parsed
@@ -203,9 +209,12 @@ export function normalizeLoadedProfileState(
       : {
           bots,
           botsPermissionDefaultMigrated: true as const,
-          ...(botsNewerAgents.length > 0
+          ...(botsNewerAgents.length
+            ? { botsNewerAgents: markImmutableBotSnapshot(botsNewerAgents) }
+            : {}),
+          ...(botsJcode.length ? { botsJcode: markImmutableBotSnapshot(botsJcode) } : {}),
+          ...(hasNewerBots
             ? {
-                botsNewerAgents: markImmutableBotSnapshot(botsNewerAgents),
                 botOrder: markImmutableBotSnapshot(
                   parsedBotOrder ?? (allBots ?? []).map((bot) => bot.id)
                 )

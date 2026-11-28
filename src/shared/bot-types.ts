@@ -66,6 +66,15 @@ export function splitBotsByOlderBuildSupport(bots: readonly Bot[]): {
   return { readable, newer }
 }
 
+export function splitBotsForStorage(bots: readonly Bot[]) {
+  const { readable, newer } = splitBotsByOlderBuildSupport(bots)
+  return {
+    readable,
+    newer: newer.filter((bot) => bot.agent !== 'jcode'),
+    jcode: newer.filter((bot) => bot.agent === 'jcode')
+  }
+}
+
 export function isBotAgent(agent: string): agent is BotAgent {
   return BOT_AGENTS.some((entry) => entry === agent)
 }

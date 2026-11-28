@@ -196,6 +196,11 @@ export const deliverKimiInstructions = keptWithSession(async ({ text, cwd }) => 
   return {}
 })
 
+export const deliverJcodeInstructions = givenEachStart(async ({ text, cwd }) => {
+  await writeFolderContextFile(cwd, join('.jcode', 'prompt-overlay.md'), 'Jcode', text)
+  return {}
+})
+
 // Goose takes no system prompt over ACP and rebuilds its own from the folder's `.goosehints` before
 // every model call, so a reopened chat reads what its latest launch wrote (checked live on 1.60.2).
 export const deliverGooseInstructions = givenEachStart(async ({ text, cwd }) => {
