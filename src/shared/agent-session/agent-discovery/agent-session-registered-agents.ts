@@ -44,7 +44,7 @@ const registeredAgentSchema = lazyZodSchema(() =>
         .optional()
         .default('queue'),
       // `orca` claims only that Orca answers the agent's requests, never that it confines the agent.
-      approvalEnforcement: openEnum(['provider', 'orca'] as const, 'orca')
+      approvalEnforcement: openEnum(['provider', 'orca', 'none'] as const, 'orca')
         .optional()
         .default('orca')
     }),

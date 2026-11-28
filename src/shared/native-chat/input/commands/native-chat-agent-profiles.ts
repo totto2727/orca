@@ -130,6 +130,7 @@ const NATIVE_CHAT_AGENT_PROFILES: Record<NativeChatAgent, NativeChatAgentProfile
     skillPrefix: '/',
     skillSourceOwner: 'devin'
   },
+  jcode: null,
   // CodeBuddy reports skills only once a session starts, so resting chats rely on the scan.
   codebuddy: {
     skillPrefix: '/',
