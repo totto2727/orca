@@ -29,7 +29,7 @@ describe('standing instructions on every start', () => {
       antigravity: true,
       copilot: true,
       kimi: false,
-      jcode: false,
+      jcode: true,
       // cursor-agent reads its rules once per process and keeps none with the session (#48693).
       cursor: true,
       hermes: false,
