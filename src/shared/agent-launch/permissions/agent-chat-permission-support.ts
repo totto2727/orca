@@ -53,7 +53,8 @@ export const NATIVE_CHAT_AGENTS = [
   'qwen-code',
   'cline',
   'devin',
-  'codebuddy'
+  'codebuddy',
+  'jcode'
 ] as const
 
 export type NativeChatAgent = (typeof NATIVE_CHAT_AGENTS)[number]
@@ -87,6 +88,7 @@ const AGENT_CHAT_PERMISSION_MODES_BY_AGENT: Record<
   cline: ACP_CHAT_PERMISSION_MODES,
   // Devin's own modes: Code approves edits, and Smart has a model approve what is safe.
   devin: CLAUDE_CHAT_PERMISSION_MODES,
+  jcode: null,
   // CodeBuddy's own modes, as Claude Code's: Accept Edits, and Auto has a model review each action.
   codebuddy: CLAUDE_CHAT_PERMISSION_MODES
 }
